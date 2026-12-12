@@ -42,10 +42,20 @@ a{color:#ff8295}
 <section class="panel"><div class="total"><h2>Daily study history</h2><div class="muted" id="today">Today: 0h</div></div><div id="logs"><p class="muted">No study entries yet.</p></div></section>
 </section><section class="panel hidden" id="updateTab"><h2>Update remaining hours</h2><p class="hint">Enter the latest remaining hours for each subject and your daily study target, then save your changes.</p><div class="field"><label for="target">Daily study target (hours)</label><input id="target" type="number" min=".25" step=".25" value="6"></div><div class="grid" id="editSubjects"></div><button id="saveRemaining" type="button">Save remaining hours</button><p class="hint" id="updateHint">Your dashboard will update after you save.</p></section>
 </main><script>
-const names=["FR","DT","IDT","Audit"];let state=JSON.parse(localStorage.getItem("caLectureTracker")||"null")||{remaining:{FR:0,DT:0,IDT:0,Audit:0},target:6,logs:[]};state.manualRemaining=state.manualRemaining||{...state.remaining};let editing=null;
+(async()=>{
+const DB_NAME="caLectureTrackerDB",STORE_NAME="appData",DATA_KEY="main";
+function openDatabase(){return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(STORE_NAME))db.createObjectStore(STORE_NAME)};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
+function readStored(db){return new Promise((resolve,reject)=>{const request=db.transaction(STORE_NAME,"readonly").objectStore(STORE_NAME).get(DATA_KEY);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error)})}
+function writeStored(db,value){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE_NAME,"readwrite");tx.objectStore(STORE_NAME).put(value,DATA_KEY);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}
+let db;
+try{db=await openDatabase()}catch(error){alert("Could not open the larger app storage. Your existing browser data has not been changed. Please use Export backup before continuing.");throw error}
+const legacy=JSON.parse(localStorage.getItem("caLectureTracker")||"null");
+let state=await readStored(db);
+if(!state){state=legacy||{remaining:{FR:0,DT:0,IDT:0,Audit:0},target:6,logs:[]};state.manualRemaining=state.manualRemaining||{...state.remaining};await writeStored(db,state)}
+const names=["FR","DT","IDT","Audit"];state.manualRemaining=state.manualRemaining||{...state.remaining};let editing=null;
 const $=id=>document.getElementById(id),today=()=>new Date().toLocaleDateString("en-CA");
 $("logdate").value=today();$("target").value=state.target;
-function saveState(){localStorage.setItem("caLectureTracker",JSON.stringify(state));render()}
+function saveState(){writeStored(db,state).then(render).catch(error=>{console.error("Storage save failed:",error);alert("Could not save this change. Please export a backup and check available device storage.")})}
 function num(n){return Number(n.toFixed(2)).toString()}
 function render(){let total=names.reduce((s,n)=>s+Number(state.remaining[n]||0),0);$("total").textContent=num(total)+"h";let target=Number(state.target)||0,days=target>0?Math.ceil(total/target):0;let d=new Date();d.setDate(d.getDate()+days);$("finish").textContent=total===0?"Set hours":d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});$("days").textContent=total===0?"Add your remaining lecture hours below.":days+" study days at "+num(target)+" hours/day.";
 $("subjects").innerHTML=names.map(n=>'<div class="subject"><strong>'+n+'</strong><div class="remaining">'+num(Number(state.remaining[n]||0))+'h</div><div class="muted">Remaining hours</div></div>').join("");
@@ -65,4 +75,5 @@ $("cancel").onclick=()=>{editing=null;$("hours").value="";$("save").textContent=
 $("export").onclick=()=>{let a=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));a.href=url;a.download="CA-Lecture-Tracker-backup.json";a.click();URL.revokeObjectURL(url)};
 $("importbtn").onclick=()=>$("importfile").click();$("importfile").onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!v.remaining||!Array.isArray(v.logs))throw Error();state=v;saveState();alert("Backup imported.")}catch{alert("That backup file could not be read.")}};
 render();if("serviceWorker"in navigator)window.addEventListener("load",async()=>{try{const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});await registration.update();}catch(error){console.error("App update check failed:",error);}});
+})().catch(error=>console.error("Tracker startup failed:",error));
 </script></body></html>
