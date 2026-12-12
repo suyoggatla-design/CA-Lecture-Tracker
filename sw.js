@@ -1,4 +1,4 @@
-const CACHE="ca-lecture-tracker-v2";
+const CACHE="ca-lecture-tracker-v3";
 const FILES=["./","./index.html","./manifest.json","./icon.svg"];
 
 self.addEventListener("install",event=>{
