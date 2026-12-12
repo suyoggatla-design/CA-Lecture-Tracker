@@ -64,5 +64,5 @@ function removeLog(id){let x=state.logs.find(x=>x.id===id);if(!x||!confirm("Dele
 $("cancel").onclick=()=>{editing=null;$("hours").value="";$("save").textContent="Save study hours";$("cancel").style.display="none";$("formhint").textContent="Hours will be deducted automatically from the selected subject."};
 $("export").onclick=()=>{let a=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));a.href=url;a.download="CA-Lecture-Tracker-backup.json";a.click();URL.revokeObjectURL(url)};
 $("importbtn").onclick=()=>$("importfile").click();$("importfile").onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!v.remaining||!Array.isArray(v.logs))throw Error();state=v;saveState();alert("Backup imported.")}catch{alert("That backup file could not be read.")}};
-render();if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+render();if("serviceWorker"in navigator)window.addEventListener("load",async()=>{try{const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});await registration.update();}catch(error){console.error("App update check failed:",error);}});
 </script></body></html>
